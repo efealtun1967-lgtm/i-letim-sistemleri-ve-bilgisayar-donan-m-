@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OS-HW Sim | CPU Zamanlama ve Donanım Simülatörü</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #263349;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+    .container { max-width: 1200px; margin: 0 auto; display: grid; gap: 18px; }
+    header {
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.45rem; color: var(--accent); }
+    header p { font-size: 0.9rem; color: var(--muted); }
+    .badge {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      margin-bottom: 14px;
+      color: #e2e8f0;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.78rem; color: var(--muted); }
+    select, input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+    }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.88; }
+    button.secondary { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); padding: 4px 8px; font-size: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .hw-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .hw-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .hw-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; }
+    .hw-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
+    .hw-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .bar-bg { width: 100%; height: 10px; background: #334155; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.3s ease; }
+    .gantt-wrap {
+      display: flex;
+      align-items: stretch;
+      overflow-x: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 12px 28px;
+      min-height: 92px;
+      gap: 3px;
+    }
+    .gantt-block {
+      min-width: 44px;
+      flex: 1;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: #0f172a;
+      position: relative;
+      padding: 10px 4px;
+    }
+    .gantt-time {
+      position: absolute;
+      bottom: -22px;
+      left: 0;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .gantt-end {
+      position: absolute;
+      bottom: -22px;
+      right: 0;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    @media (max-width: 700px) { .metrics-row { grid-template-columns: repeat(2, 1fr); } }
+    .empty-msg { color: var(--muted); font-size: 0.88rem; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>OS-HW Sim: CPU Zamanlama & Donanım Kaynak Simülatörü</h1>
+        <p>İşletim Sistemleri ve Bilgisayar Donanımı Final Projesi — FCFS, SJF, Priority ve Round Robin</p>
+      </div>
+      <span class="badge" id="clockBadge">Sistem Saati: t = 0 ms</span>
+    </header>
+
+    <div class="grid-2">
+      <!-- Sol Panel: Süreç Yönetimi ve Kontroller -->
+      <div class="card">
+        <h2>
+          <span>1. Süreç Kuyruğu ve Algoritma Ayarları</span>
+          <button class="secondary" onclick="loadDefault()">Varsayılan Veri Seti</button>
+        </h2>
+        <div class="controls">
+          <div class="field">
+            <label>Zamanlama Algoritması</label>
+            <select id="algoSelect" onchange="toggleQuantum()">
+              <option value="FCFS">FCFS (İlk Gelen İlk Hizmet Alır)</option>
+              <option value="SJF">SJF (En Kısa İş Önce)</option>
+              <option value="PRIORITY">Öncelik Tabanlı (Priority)</option>
+              <option value="RR">Round Robin (RR)</option>
+            </select>
+          </div>
+          <div class="field" id="quantumField" style="display:none;">
+            <label>Time Quantum (ms)</label>
+            <input type="number" id="quantumInput" value="2" min="1" max="10" style="width:90px;" />
+          </div>
+          <button onclick="startSimulation()">Simülasyonu Başlat</button>
+          <button class="secondary" onclick="runComparison()">Tümünü Karşılaştır</button>
+          <button class="secondary" onclick="resetSim()">Sıfırla</button>
+        </div>
+
+        <div class="controls">
+          <div class="field"><label>Varış (ms)</label><input type="number" id="inAt" value="0" min="0" style="width:78px;" /></div>
+          <div class="field"><label>İşlem (ms)</label><input type="number" id="inBt" value="4" min="1" style="width:78px;" /></div>
+          <div class="field"><label>Öncelik (1=Yüksek)</label><input type="number" id="inPr" value="2" min="1" max="10" style="width:110px;" /></div>
+          <div class="field"><label>RAM (MB)</label><input type="number" id="inRam" value="128" min="32" step="32" style="width:90px;" /></div>
+          <button class="secondary" onclick="addProcess()">+ Süreç Ekle</button>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Süreç</th>
+              <th>Varış (AT)</th>
+              <th>İşlem (BT)</th>
+              <th>Öncelik</th>
+              <th>RAM (MB)</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="processTable"></tbody>
+        </table>
+      </div>
+
+      <!-- Sağ Panel: Donanım Katmanı Monitörü -->
+      <div class="card">
+        <h2>2. Canlı Donanım Kaynak Monitörü</h2>
+        <div class="hw-grid">
+          <div class="hw-box">
+            <div class="hw-label">Aktif CPU Çekirdeği</div>
+            <div class="hw-val" id="hwCpu">BOŞTA</div>
+            <div class="hw-sub" id="hwReg">PC: Bekleniyor</div>
+          </div>
+          <div class="hw-box">
+            <div class="hw-label">Bağlam Değişimi (Context Switch)</div>
+            <div class="hw-val" id="hwCs">0</div>
+            <div class="hw-sub">Çekirdek kayıt değişimi</div>
+          </div>
+          <div class="hw-box">
+            <div class="hw-label">L1 Önbellek İsabeti (Cache Hit)</div>
+            <div class="hw-val" id="hwCache">100%</div>
+            <div class="bar-bg"><div class="bar-fill" id="cacheBar" style="width:100%;"></div></div>
+          </div>
+          <div class="hw-box">
+            <div class="hw-label">RAM Kullanımı (Toplam 1024 MB)</div>
+            <div class="hw-val" id="hwRam">0 MB</div>
+            <div class="bar-bg"><div class="bar-fill" id="ramBar" style="width:0%; background:#38bdf8;"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gantt Şeması -->
+    <div class="card">
+      <h2>3. Canlı CPU Gantt Şeması</h2>
+      <div class="gantt-wrap" id="ganttChart">
+        <div class="empty-msg">Simülasyonu başlattığınızda süreçlerin CPU üzerindeki zaman çizelgesi burada oluşacaktır.</div>
+      </div>
+    </div>
+
+    <!-- Sonuçlar ve Performans Tablosu -->
+    <div class="card">
+      <h2>4. Süreç Bazlı Performans Metrikleri</h2>
+      <div class="metrics-row">
+        <div class="hw-box"><div class="hw-label">Ort. Bekleme Süresi</div><div class="hw-val" id="avgWt">-</div></div>
+        <div class="hw-box"><div class="hw-label">Ort. Dönüş Süresi</div><div class="hw-val" id="avgTat">-</div></div>
+        <div class="hw-box"><div class="hw-label">CPU Kullanım Oranı</div><div class="hw-val" id="cpuUtil">-</div></div>
+        <div class="hw-box"><div class="hw-label">Toplam Süre</div><div class="hw-val" id="totalTime">-</div></div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Süreç</th>
+            <th>Varış (AT)</th>
+            <th>İşlem (BT)</th>
+            <th>Bitiş (CT)</th>
+            <th>Dönüş Süresi (TAT)</th>
+            <th>Bekleme Süresi (WT)</th>
+          </tr>
+        </thead>
+        <tbody id="resultTable">
+          <tr><td colspan="6" class="empty-msg">Henüz simülasyon çalıştırılmadı.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Algoritma Karşılaştırma Paneli -->
+    <div class="card" id="compareCard" style="display:none;">
+      <h2>5. Tüm Algoritmaların Karşılaştırmalı Analizi (Aynı Veri Seti)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Algoritma</th>
+            <th>Ort. Bekleme Süresi (ms)</th>
+            <th>Ort. Dönüş Süresi (ms)</th>
+            <th>Bağlam Değişimi</th>
+            <th>Tahmini L1 Cache Hit</th>
+          </tr>
+        </thead>
+        <tbody id="compareTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = ['#38bdf8', '#4ade80', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf', '#f87171'];
+    let processes = [];
+    let animTimer = null;
+
+    function loadDefault() {
+      resetSim();
+      processes = [
+        { id: 'P1', at: 0, bt: 6, pr: 2, ram: 256, color: COLORS[0] },
+        { id: 'P2', at: 1, bt: 4, pr: 1, ram: 128, color: COLORS[1] },
+        { id: 'P3', at: 2, bt: 2, pr: 3, ram: 192, color: COLORS[2] },
+        { id: 'P4', at: 3, bt: 5, pr: 2, ram: 320, color: COLORS[3] }
+      ];
+      renderProcessTable();
+    }
+
+    function renderProcessTable() {
+      const tbody = document.getElementById('processTable');
+      tbody.innerHTML = processes.map((p, i) => `
+        <tr>
+          <td><span class="pill" style="background:${p.color}">${p.id}</span></td>
+          <td>${p.at} ms</td>
+          <td>${p.bt} ms</td>
+          <td>${p.pr}</td>
+          <td>${p.ram} MB</td>
+          <td><button class="danger" onclick="removeProcess(${i})">Sil</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function addProcess() {
+      const at = parseInt(document.getElementById('inAt').value) || 0;
+      const bt = Math.max(1, parseInt(document.getElementById('inBt').value) || 1);
+      const pr = Math.max(1, parseInt(document.getElementById('inPr').value) || 1);
+      const ram = Math.max(32, parseInt(document.getElementById('inRam').value) || 128);
+      const idx = processes.length;
+      processes.push({ id: 'P' + (idx + 1), at, bt, pr, ram, color: COLORS[idx % COLORS.length] });
+      renderProcessTable();
+    }
+
+    function removeProcess(i) {
+      processes.splice(i, 1);
+      renderProcessTable();
+    }
+
+    function toggleQuantum() {
+      const algo = document.getElementById('algoSelect').value;
+      document.getElementById('quantumField').style.display = algo === 'RR' ? 'flex' : 'none';
+    }
+
+    function computeSchedule(algo, quantum) {
+      const list = processes.map(p => ({ ...p, rem: p.bt, ct: 0, tat: 0, wt: 0 }));
+      const timeline = [];
+      let time = 0, completed = 0, cs = 0, lastId = null;
+
+      if (algo === 'RR') {
+        const sorted = [...list].sort((a, b) => a.at - b.at);
+        const queue = [];
+        let idx = 0;
+
+        while (completed < list.length) {
+          while (idx < sorted.length && sorted[idx].at <= time) {
+            queue.push(sorted[idx++]);
+          }
+          if (queue.length === 0) {
+            timeline.push({ id: 'IDLE', start: time, end: sorted[idx].at, color: '#475569', ram: 0 });
+            time = sorted[idx].at;
+            continue;
+          }
+          const cur = queue.shift();
+          if (lastId && lastId !== cur.id && lastId !== 'IDLE') cs++;
+          lastId = cur.id;
+
+          const run = Math.min(quantum, cur.rem);
+          const start = time;
+          time += run;
+          cur.rem -= run;
+          timeline.push({ id: cur.id, start, end: time, color: cur.color, ram: cur.ram });
+
+          while (idx < sorted.length && sorted[idx].at <= time) {
+            queue.push(sorted[idx++]);
+          }
+          if (cur.rem > 0) {
+            queue.push(cur);
+          } else {
+            cur.ct = time;
+            cur.tat = cur.ct - cur.at;
+            cur.wt = cur.tat - cur.bt;
+            completed++;
+          }
+        }
+      } else {
+        while (completed < list.length) {
+          const ready = list.filter(p => p.at <= time && p.rem > 0);
+          if (ready.length === 0) {
+            const nextAt = Math.min(...list.filter(p => p.rem > 0).map(p => p.at));
+            timeline.push({ id: 'IDLE', start: time, end: nextAt, color: '#475569', ram: 0 });
+            time = nextAt;
+            continue;
+          }
+          if (algo === 'FCFS') ready.sort((a, b) => a.at - b.at);
+          else if (algo === 'SJF') ready.sort((a, b) => a.bt - b.bt || a.at - b.at);
+          else if (algo === 'PRIORITY') ready.sort((a, b) => a.pr - b.pr || a.at - b.at);
+
+          const cur = ready[0];
+          if (lastId && lastId !== cur.id && lastId !== 'IDLE') cs++;
+          lastId = cur.id;
+
+          const start = time;
+          time += cur.bt;
+          cur.rem = 0;
+          cur.ct = time;
+          cur.tat = cur.ct - cur.at;
+          cur.wt = cur.tat - cur.bt;
+          completed++;
+          timeline.push({ id: cur.id, start, end: time, color: cur.color, ram: cur.ram });
+        }
+      }
+
+      const avgWt = (list.reduce((s, p) => s + p.wt, 0) / list.length).toFixed(2);
+      const avgTat = (list.reduce((s, p) => s + p.tat, 0) / list.length).toFixed(2);
+      const busyTime = list.reduce((s, p) => s + p.bt, 0);
+      const cpuUtil = ((busyTime / time) * 100).toFixed(1);
+      const cacheHit = Math.max(55, (96 - cs * 3.5)).toFixed(1);
+
+      return { list, timeline, avgWt, avgTat, cpuUtil, totalTime: time, cs, cacheHit };
+    }
+
+    function startSimulation() {
+      if (processes.length === 0) return alert('Lütfen en az bir süreç ekleyin.');
+      resetSim();
+      const algo = document.getElementById('algoSelect').value;
+      const q = Math.max(1, parseInt(document.getElementById('quantumInput').value) || 2);
+      const res = computeSchedule(algo, q);
+
+      const gantt = document.getElementById('ganttChart');
+      gantt.innerHTML = '';
+      let step = 0;
+      let runningCs = 0;
+      let prevId = null;
+
+      animTimer = setInterval(() => {
+        if (step >= res.timeline.length) {
+          clearInterval(animTimer);
+          document.getElementById('hwCpu').textContent = 'TAMAMLANDI';
+          document.getElementById('hwReg').textContent = 'Tüm süreçler bitti';
+          renderResults(res);
+          return;
+        }
+        const blk = res.timeline[step];
+        if (prevId && prevId !== blk.id && prevId !== 'IDLE' && blk.id !== 'IDLE') runningCs++;
+        prevId = blk.id;
+
+        // Donanım göstergelerini güncelle
+        document.getElementById('clockBadge').textContent = `Sistem Saati: t = ${blk.end} ms`;
+        document.getElementById('hwCpu').textContent = blk.id;
+        document.getElementById('hwReg').textContent = `Aralık: ${blk.start} - ${blk.end} ms`;
+        document.getElementById('hwCs').textContent = runningCs;
+
+        const curCache = Math.max(55, (96 - runningCs * 3.5)).toFixed(1);
+        document.getElementById('hwCache').textContent = curCache + '%';
+        document.getElementById('cacheBar').style.width = curCache + '%';
+
+        const activeRam = processes
+          .filter(p => p.at <= blk.start)
+          .reduce((s, p) => s + p.ram, 0);
+        const ramShown = Math.min(1024, activeRam);
+        document.getElementById('hwRam').textContent = ramShown + ' MB';
+        document.getElementById('ramBar').style.width = Math.min(100, (ramShown / 1024) * 100) + '%';
+
+        // Gantt bloğu ekle
+        const div = document.createElement('div');
+        div.className = 'gantt-block';
+        div.style.background = blk.color;
+        div.style.flexGrow = (blk.end - blk.start);
+        div.innerHTML = `${blk.id}<span class="gantt-time">${blk.start}</span>` +
+          (step === res.timeline.length - 1 ? `<span class="gantt-end">${blk.end}</span>` : '');
+        gantt.appendChild(div);
+        step++;
+      }, 450);
+    }
+
+    function renderResults(res) {
+      document.getElementById('avgWt').textContent = res.avgWt + ' ms';
+      document.getElementById('avgTat').textContent = res.avgTat + ' ms';
+      document.getElementById('cpuUtil').textContent = res.cpuUtil + '%';
+      document.getElementById('totalTime').textContent = res.totalTime + ' ms';
+      document.getElementById('resultTable').innerHTML = res.list.map(p => `
+        <tr>
+          <td><span class="pill" style="background:${p.color}">${p.id}</span></td>
+          <td>${p.at} ms</td>
+          <td>${p.bt} ms</td>
+          <td>${p.ct} ms</td>
+          <td>${p.tat} ms</td>
+          <td>${p.wt} ms</td>
+        </tr>
+      `).join('');
+    }
+
+    function runComparison() {
+      if (processes.length === 0) return;
+      const q = Math.max(1, parseInt(document.getElementById('quantumInput').value) || 2);
+      const algos = [
+        { code: 'FCFS', name: 'FCFS (İlk Gelen İlk Hizmet)' },
+        { code: 'SJF', name: 'SJF (En Kısa İş Önce)' },
+        { code: 'PRIORITY', name: 'Öncelik Tabanlı (Priority)' },
+        { code: 'RR', name: `Round Robin (q = ${q} ms)` }
+      ];
+      document.getElementById('compareCard').style.display = 'block';
+      document.getElementById('compareTable').innerHTML = algos.map(a => {
+        const r = computeSchedule(a.code, q);
+        return `
+          <tr>
+            <td><strong>${a.name}</strong></td>
+            <td>${r.avgWt} ms</td>
+            <td>${r.avgTat} ms</td>
+            <td>${r.cs}</td>
+            <td>%${r.cacheHit}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function resetSim() {
+      if (animTimer) clearInterval(animTimer);
+      document.getElementById('clockBadge').textContent = 'Sistem Saati: t = 0 ms';
+      document.getElementById('hwCpu').textContent = 'BOŞTA';
+      document.getElementById('hwReg').textContent = 'PC: Bekleniyor';
+      document.getElementById('hwCs').textContent = '0';
+      document.getElementById('hwCache').textContent = '100%';
+      document.getElementById('cacheBar').style.width = '100%';
+      document.getElementById('hwRam').textContent = '0 MB';
+      document.getElementById('ramBar').style.width = '0%';
+      document.getElementById('ganttChart').innerHTML = '<div class="empty-msg">Simülasyonu başlattığınızda süreçlerin CPU üzerindeki zaman çizelgesi burada oluşacaktır.</div>';
+      document.getElementById('avgWt').textContent = '-';
+      document.getElementById('avgTat').textContent = '-';
+      document.getElementById('cpuUtil').textContent = '-';
+      document.getElementById('totalTime').textContent = '-';
+      document.getElementById('resultTable').innerHTML = '<tr><td colspan="6" class="empty-msg">Henüz simülasyon çalıştırılmadı.</td></tr>';
+    }
+
+    loadDefault();
+  </script>
+</body>
+</html>
